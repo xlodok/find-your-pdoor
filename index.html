@@ -93,10 +93,19 @@
     title.style.display = 'none';
     doorImg.style.display = 'none';
     caption.textContent = 'Загружаем дверь…';
-    loadDoor(pos, 'https://loremflickr.com/800/600/door?lock=' + (pos + 1), true);
+    loadDoor(pos, 0);
   }
 
-  function loadDoor(pos, url, primary) {
+  // Только фото дверей (Wikimedia Commons). Номер позиции выбирает дверь из списка.
+  const DOORS = [
+    'https://upload.wikimedia.org/wikipedia/commons/0/03/WhiteDoorColoredDoor.jpg',
+    'https://upload.wikimedia.org/wikipedia/commons/c/c1/Lamu_door.jpg',
+    'https://upload.wikimedia.org/wikipedia/commons/0/0a/Hammond_Harwood_Door_%2820980055753%29.jpg',
+    'https://upload.wikimedia.org/wikipedia/commons/9/95/Blue_garage_door.jpg'
+  ];
+
+  function loadDoor(pos, attempt) {
+    const idx = (pos + attempt) % DOORS.length;
     doorImg.onload = function () {
       title.style.display = 'block';
       doorImg.style.display = 'block';
@@ -104,13 +113,13 @@
       speak('Вот ваша pdoor');
     };
     doorImg.onerror = function () {
-      if (primary) {
-        loadDoor(pos, 'https://picsum.photos/seed/pdoor' + (pos + 1) + '/800/600', false);
+      if (attempt + 1 < DOORS.length) {
+        loadDoor(pos, attempt + 1);
       } else {
         caption.innerHTML = '<span class="error">Не получилось загрузить фото. Попробуй позже.</span>';
       }
     };
-    doorImg.src = url;
+    doorImg.src = DOORS[idx];
   }
 
   function speak(text) {
