@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Find your Pdoor</title>
+<style>
+  :root { --bg: #f4efe6; --ink: #1d1b18; --muted: #7a7267; --accent: #b5462a; --card: #fffdf8; --line: #e0d8ca; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-family: Georgia, "Times New Roman", serif; min-height: 100vh; display: flex; justify-content: center; padding: 40px 16px 60px; }
+  main { width: 100%; max-width: 640px; }
+  h1 { font-size: 44px; font-weight: normal; margin: 0 0 6px; letter-spacing: -0.5px; }
+  h1 span { color: var(--accent); }
+  .lead { color: var(--muted); margin: 0 0 28px; font-size: 18px; line-height: 1.45; }
+  form { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; background: var(--card); border: 1px solid var(--line); padding: 16px; border-radius: 12px; }
+  label { font-size: 15px; color: var(--muted); }
+  input[type="text"] { font: inherit; font-size: 17px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink); flex: 1; min-width: 180px; }
+  button { font: inherit; font-size: 17px; padding: 10px 18px; border: none; border-radius: 8px; background: var(--ink); color: var(--bg); cursor: pointer; }
+  button:hover { background: var(--accent); }
+  #result { margin-top: 28px; display: none; }
+  .digits { font-family: "Courier New", monospace; font-size: 15px; line-height: 1.7; word-break: break-all; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; color: var(--muted); }
+  .digits mark { background: var(--accent); color: #fff; padding: 1px 3px; border-radius: 3px; }
+  .info { margin: 14px 0 18px; font-size: 16px; line-height: 1.5; }
+  #title { font-size: 28px; margin: 0 0 12px; display: none; }
+  .door { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 12px; border: 1px solid var(--line); background: #e7e0d2; display: none; }
+  .caption { font-size: 14px; color: var(--muted); margin-top: 10px; }
+  .error { color: var(--accent); }
+  footer { margin-top: 40px; font-size: 13px; color: var(--muted); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Find your <span>Pdoor</span></h1>
+  <p class="lead">Введи любое число. Мы найдём его в цифрах числа пи и покажем дверь, которая соответствует этому месту.</p>
+  <form id="form">
+    <label for="num">Число</label>
+    <input type="text" id="num" inputmode="numeric" placeholder="например, 14031992" autocomplete="off" maxlength="20" required>
+    <button type="submit">Найти дверь</button>
+  </form>
+  <section id="result">
+    <div class="info" id="info"></div>
+    <div class="digits" id="digits"></div>
+    <div style="height:18px"></div>
+    <h2 id="title">Вот ваша pdoor</h2>
+    <img class="door" id="door" alt="Фото двери">
+    <div class="caption" id="caption"></div>
+  </section>
+  <footer>Цифры числа пи: первые 100 000 знаков. Дверь всегда одна и та же для одного и того же числа.</footer>
+</main>
+<script>
+(function () {
+  const CONTEXT = 40;
+  let PI = null;
+  const form = document.getElementById('form');
+  const result = document.getElementById('result');
+  const info = document.getElementById('info');
+  const digitsBox = document.getElementById('digits');
+  const doorImg = document.getElementById('door');
+  const caption = document.getElementById('caption');
+  const title = document.getElementById('title');
+
+  fetch('pi-digits.txt')
+    .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
+    .then(t => { PI = t.trim(); })
+    .catch(() => { PI = null; });
+
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    const value = document.getElementById('num').value.trim();
+    if (!/^\d{1,20}$/.test(value)) { showMessage('Введи число из цифр (до 20 цифр).'); return; }
+    if (!PI) { showMessage('Не удалось загрузить цифры числа пи. Обнови страницу.'); return; }
+    let pos = PI.indexOf(value);
+    let found = pos !== -1;
+    if (!found) {
+      let h = 0;
+      for (const ch of value) h = (h * 31 + ch.charCodeAt(0)) % (PI.length - 1000);
+      pos = h;
+    }
+    render(pos, value, found);
+  });
+
+  function render(pos, value, found) {
+    result.style.display = 'block';
+    if (found) {
+      info.innerHTML = 'Число <b>' + escapeHtml(value) + '</b> встречается в числе пи на позиции <b>' + (pos + 1) + '</b>.';
+    } else {
+      info.innerHTML = 'Числа <b>' + escapeHtml(value) + '</b> нет в первых 100 000 знаках. Дверь выбрана по нему: позиция <b>' + (pos + 1) + '</b>.';
+    }
+    const matched = PI.substr(pos, value.length);
+    const start = Math.max(0, pos - CONTEXT);
+    const end = Math.min(PI.length, pos + matched.length + CONTEXT);
+    digitsBox.innerHTML = '…' + escapeHtml(PI.slice(start, pos)) + '<mark>' + escapeHtml(matched) + '</mark>' + escapeHtml(PI.slice(pos + matched.length, end)) + '…';
+    title.style.display = 'none';
+    doorImg.style.display = 'none';
+    caption.textContent = 'Загружаем дверь…';
+    loadDoor(pos, 'https://loremflickr.com/800/600/door?lock=' + (pos + 1), true);
+  }
+
+  function loadDoor(pos, url, primary) {
+    doorImg.onload = function () {
+      title.style.display = 'block';
+      doorImg.style.display = 'block';
+      caption.textContent = 'Дверь №' + (pos + 1) + ' из числа пи';
+      speak('Вот ваша pdoor');
+    };
+    doorImg.onerror = function () {
+      if (primary) {
+        loadDoor(pos, 'https://picsum.photos/seed/pdoor' + (pos + 1) + '/800/600', false);
+      } else {
+        caption.innerHTML = '<span class="error">Не получилось загрузить фото. Попробуй позже.</span>';
+      }
+    };
+    doorImg.src = url;
+  }
+
+  function speak(text) {
+    if (!('speechSynthesis' in window)) return;
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'ru-RU';
+    speechSynthesis.cancel();
+    speechSynthesis.speak(u);
+  }
+
+  function showMessage(text) {
+    result.style.display = 'block';
+    info.innerHTML = '<span class="error">' + escapeHtml(text) + '</span>';
+    digitsBox.textContent = '';
+    title.style.display = 'none';
+    doorImg.style.display = 'none';
+    caption.textContent = '';
+  }
+
+  function escapeHtml(s) { return s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+})();
+</script>
+</body>
+</html>
